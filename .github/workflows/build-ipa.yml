@@ -1,0 +1,29 @@
+name: Build IPA
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - name: Pick newest Xcode
+        run: |
+          ls /Applications | grep Xcode
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          xcodebuild -version
+          xcodebuild -showsdks
+          xcodebuild -downloadPlatform iOS
+      - name: Build unsigned app
+        run: xcodebuild -project Moonlight.xcodeproj -scheme Moonlight -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/Moonlight.app Payload/
+          zip -qr MoonlightDuo.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MoonlightDuo
+          path: MoonlightDuo.ipa
